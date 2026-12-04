@@ -19,7 +19,7 @@ fprintf('Euler step Ts = %.4f s (%.0f Hz); RK4 step = %.4f s\n',...
 % For the linear model the state is a perturbation about
 %   xbar(t) = [20,0,0,20*t,0,0]'.
 cas(1) = struct('label','Mild','mu',0.80,'deltaDeg',1,'Fbrake',-1200);
-cas(2) = struct('label','Low friction / near saturation',...
+cas(2) = struct('label','Low friction',...
                 'mu',0.35,'deltaDeg',3,'Fbrake',-1000);
 for j=1:numel(cas)
     q=cas(j);
@@ -202,41 +202,72 @@ function [t,x,etaF,etaR,muSeries] = simulateOpenLoop(p,x0,Tf,dt,kap,delta)
         etaR(k)=hypot(Fx,FyR)/(mu*p.Fzr);
     end
 end
-function plotValidation(t,nl,lin,euler,q,name)
-    f=figure('Color','w','Position',[100 100 710 690]);
-    tiledlayout(2,1,'TileSpacing','compact','Padding','compact');
-    nexttile; hold on;
-    plot(t,nl(:,1),'LineWidth',1.6);
-    plot(t,lin(:,1),'--','LineWidth',1.6);
-    plot(t,euler(:,1),':','LineWidth',1.6);
-    ylabel('Forward speed v_x (m/s)'); grid on; xlim([0 2]);
-    title(sprintf('%s: mu = %.2f, steering = %.1f deg', q.label, q.mu, q.deltaDeg), 'Interpreter', 'none');
-    nexttile; hold on;
-    plot(t,nl(:,5),'LineWidth',1.6);
-    plot(t,lin(:,5),'--','LineWidth',1.6);
-    plot(t,euler(:,5),':','LineWidth',1.6);
-    ylabel('Cross-track error e_y (m)'); xlabel('Time (s)');
-    grid on; xlim([0 2]);
-    legend({'Nonlinear RK4 reference','Linear ZOH','Nonlinear Euler'},...
-           'Location','southoutside','Orientation','horizontal');
+function f = newPrintFig(hIn)
+    % Undocked, non-resizable figure at its printed size (one IEEE column =
+    % 3.5 in wide), so 10-pt text here is 10 pt in the paper with
+    % \includegraphics[width=\columnwidth]. The window cannot be maximized or
+    % stretched, so the on-screen view matches the exported file.
+    f = figure('Color','w','WindowStyle','normal','Resize','off', ...
+        'Units','inches','Position',[1 1 3.5 hIn],'UserData',hIn, ...
+        'DefaultAxesFontName','Times New Roman','DefaultTextFontName','Times New Roman', ...
+        'DefaultAxesFontSize',10,'DefaultTextFontSize',10);
+end
+function savePrintFig(f,name)
+    set(f,'WindowStyle','normal','Units','inches');
+    f.Position(3:4) = [3.5 f.UserData];                      % printed size
+    set(findall(f,'-property','FontSize'),'FontSize',10);     % all text 10 pt
+    drawnow;
     exportgraphics(f,[name '.png'],'Resolution',300);
     exportgraphics(f,[name '.pdf'],'ContentType','vector');
 end
+function ax = addAxesIn(f,pos)
+    % Axes at a fixed position [left bottom width height] in inches. Fixed
+    % positions (no tiledlayout) mean nothing is re-laid-out at export time.
+    ax = axes(f,'Units','inches','Position',pos);
+    hold(ax,'on'); grid(ax,'on'); box(ax,'on');
+end
+function plotValidation(t,nl,lin,euler,q,name)
+    f = newPrintFig(3.9);
+    L = 0.70; W = 3.5-L-0.15;                      % left margin and axes width (in)
+    ax1 = addAxesIn(f,[L 2.50 W 1.10]);
+    plot(ax1,t,nl(:,1),'LineWidth',1.6);
+    plot(ax1,t,lin(:,1),'--','LineWidth',1.6);
+    plot(ax1,t,euler(:,1),':','LineWidth',1.6);
+    xlim(ax1,[0 2]); yl = ylim(ax1); ylim(ax1,[yl(1) yl(2)+0.1*diff(yl)]);  % headroom
+    ylabel(ax1,{'Forward speed','v_x (m/s)'});
+    title(ax1,sprintf('%s: \\mu = %.2f, \\delta = %.1f^\\circ', q.label, q.mu, q.deltaDeg));
+    ax2 = addAxesIn(f,[L 1.00 W 1.10]);
+    plot(ax2,t,nl(:,5),'LineWidth',1.6);
+    plot(ax2,t,lin(:,5),'--','LineWidth',1.6);
+    plot(ax2,t,euler(:,5),':','LineWidth',1.6);
+    xlim(ax2,[0 2]);
+    ylabel(ax2,{'Cross-track error','e_y (m)'}); xlabel(ax2,'Time (s)');
+    lg = legend(ax2,{'Nonlinear RK4 reference','Linear ZOH','Nonlinear Euler'}, ...
+        'Orientation','horizontal','NumColumns',2,'Box','on');
+    lg.ItemTokenSize = [20 18];                    % shorter line samples
+    lg.Units = 'inches'; drawnow;
+    lp = lg.Position;                              % centre legend at the bottom
+    lg.Position = [(3.5-lp(3))/2 0.06 lp(3) lp(4)];
+    savePrintFig(f,name);
+end
 function plotOpenLoop(t,x,etaF,etaR,muSeries)
-    f=figure('Color','w','Position',[100 100 740 920]);
-    tiledlayout(4,1,'TileSpacing','compact','Padding','compact');
-    nexttile; plot(t,x(:,1),'LineWidth',1.6); grid on;
-    ylabel('v_x (m/s)'); title('Longitudinal response'); xlim([0 t(end)]);
-    nexttile; plot(t,x(:,5),'LineWidth',1.6); grid on;
-    ylabel('e_y (m)'); title('Path-tracking response'); xlim([0 t(end)]);
-    nexttile; hold on;
-    plot(t,etaF,'LineWidth',1.6);plot(t,etaR,'LineWidth',1.6);
-    yline(1,'k--','HandleVisibility','off'); grid on; ylim([0 1.1]);
-    ylabel('Utilization \eta (-)'); title('Tire-force utilization');
-    legend({'Front','Rear'},'Location','northeast'); xlim([0 t(end)]);
-    nexttile; plot(t,muSeries,'LineWidth',1.6); grid on;
-    ylabel('Friction \mu (-)');xlabel('Time (s)');
-    title('Spatial terrain condition'); xlim([0 t(end)]);
-    exportgraphics(f,'fig3_open_loop.png','Resolution',300);
-    exportgraphics(f,'fig3_open_loop.pdf','ContentType','vector');
+    f = newPrintFig(5.6);
+    L = 0.72; W = 3.5-L-0.15; H = 0.78;            % left margin, axes width/height (in)
+    B = [4.58 3.22 1.86 0.50];                     % axes bottoms, top to bottom (in)
+    ax1 = addAxesIn(f,[L B(1) W H]); plot(ax1,t,x(:,1),'LineWidth',1.6);
+    ylabel(ax1,'v_x (m/s)'); title(ax1,'Longitudinal response'); xlim(ax1,[0 t(end)]);
+    ax2 = addAxesIn(f,[L B(2) W H]); plot(ax2,t,x(:,5),'LineWidth',1.6);
+    ylabel(ax2,'e_y (m)'); title(ax2,'Path-tracking response'); xlim(ax2,[0 t(end)]);
+    ax3 = addAxesIn(f,[L B(3) W H]);
+    plot(ax3,t,etaF,'LineWidth',1.6); plot(ax3,t,etaR,'LineWidth',1.6);
+    yline(ax3,1,'k--','HandleVisibility','off');
+    ylim(ax3,[0 1.6]); yticks(ax3,[0 0.5 1]);     % headroom for the legend
+    ylabel(ax3,'Utilization \eta (-)'); title(ax3,'Tire-force utilization');
+    lg = legend(ax3,{'Front','Rear'},'Location','north','Orientation','horizontal','Box','on');
+    lg.ItemTokenSize = [20 18]; xlim(ax3,[0 t(end)]);
+    ax4 = addAxesIn(f,[L B(4) W H]); plot(ax4,t,muSeries,'LineWidth',1.6);
+    ylabel(ax4,'Friction \mu (-)'); xlabel(ax4,'Time (s)');
+    title(ax4,'Spatial terrain condition'); xlim(ax4,[0 t(end)]);
+    ylim(ax4,[0.2 0.9]); yticks(ax4,[0.2 0.4 0.6 0.8]);  % keep 0.35 and 0.8 off the axis edges
+    savePrintFig(f,'fig3_open_loop');
 end
