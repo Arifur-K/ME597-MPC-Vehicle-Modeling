@@ -8,8 +8,8 @@ p.g = 9.81;
 p.B = 12; p.C = 1.15;        % simplified tire-shape coefficients
 p.Fzf = p.m*p.g*p.lr/(p.lf+p.lr);
 p.Fzr = p.m*p.g*p.lf/(p.lf+p.lr);
-Ts = 0.02;                   % s: candidate MPC update time
-Tref = 0.001;                % s: high-resolution RK4 integration
+Ts = 0.02;                   % Candidate MPC update time
+Tref = 0.001;                % High-resolution RK4 integration
 fprintf('Static axle loads: Fzf = %.3f N; Fzr = %.3f N\n',p.Fzf,p.Fzr);
 fprintf('Euler step Ts = %.4f s (%.0f Hz); RK4 step = %.4f s\n',...
         Ts,1/Ts,Tref);
@@ -52,7 +52,7 @@ for j=1:numel(cas)
 end
 
 %% C. Full nonlinear open-loop curved-path simulation
-% Front steering is FIXED throughout this test (no steering feedback).
+% Front steering is fixed throughout this test (no steering feedback).
 kap = 0.006;                 % m^-1 (constant curvature)
 deltaFix = atan((p.lf+p.lr)*kap); % rad, low-slip kinematic approximation
 Tf = 6.5;
@@ -60,20 +60,15 @@ x0 = [20;0;0;0;0;0];
 [tOpen,xOpen,etaF,etaR,muOpen] = simulateOpenLoop(p,x0,Tf,Ts,kap,deltaFix);
 fprintf('\nOpen-loop test: curvature = %.4f 1/m, fixed steering = %.4f deg\n',...
         kap,rad2deg(deltaFix));
-fprintf('  Final v_x=%.4f m/s; final e_y=%.4f m\n',...
-        xOpen(end,1),xOpen(end,5));
-fprintf('  Maximum eta_f=%.4f; maximum eta_r=%.4f\n',...
-        max(etaF),max(etaR));
+fprintf('  Final v_x=%.4f m/s; final e_y=%.4f m\n', xOpen(end,1),xOpen(end,5));
+fprintf('  Maximum eta_f=%.4f; maximum eta_r=%.4f\n', max(etaF),max(etaR));
 
 % Compare Euler step sizes against independent 1-ms fourth-order RK4.
-[tRK,xRK] = integrateRK4(@(tt,xx) openLoopRHS(tt,xx,p,kap,deltaFix),...
-                         x0,Tf,Tref);
+[tRK,xRK] = integrateRK4(@(tt,xx) openLoopRHS(tt,xx,p,kap,deltaFix),x0,Tf,Tref);
 for step = [0.01 0.02 0.05]
-    [te,xe] = integrateEuler(@(tt,xx) openLoopRHS(tt,xx,p,kap,deltaFix),...
-                            x0,Tf,step);
+    [te,xe] = integrateEuler(@(tt,xx) openLoopRHS(tt,xx,p,kap,deltaFix),x0,Tf,step);
     eyRef = interp1(tRK,xRK(:,5),te,'linear');
-    fprintf('  dt = %.3f s: max |e_y(Euler)-e_y(RK4)| = %.5f m\n',...
-            step,max(abs(xe(:,5)-eyRef)));
+    fprintf('  dt = %.3f s: max |e_y(Euler)-e_y(RK4)| = %.5f m\n',step,max(abs(xe(:,5)-eyRef)));
 end
 plotOpenLoop(tOpen,xOpen,etaF,etaR,muOpen);
 
@@ -136,7 +131,6 @@ function dx=openLoopRHS(t,x,p,kap,delta)
     dx=vehicleRHS(x,[Fx;delta],p,mu,kap);
 end
 function mu=frictionMap(s)
-    % A8: this effective friction value applies to BOTH axles at once.
     if s>=45 && s<=90
         mu=0.35;
     else
@@ -203,10 +197,6 @@ function [t,x,etaF,etaR,muSeries] = simulateOpenLoop(p,x0,Tf,dt,kap,delta)
     end
 end
 function f = newPrintFig(hIn)
-    % Undocked, non-resizable figure at its printed size (one IEEE column =
-    % 3.5 in wide), so 10-pt text here is 10 pt in the paper with
-    % \includegraphics[width=\columnwidth]. The window cannot be maximized or
-    % stretched, so the on-screen view matches the exported file.
     f = figure('Color','w','WindowStyle','normal','Resize','off', ...
         'Units','inches','Position',[1 1 3.5 hIn],'UserData',hIn, ...
         'DefaultAxesFontName','Times New Roman','DefaultTextFontName','Times New Roman', ...
@@ -214,26 +204,24 @@ function f = newPrintFig(hIn)
 end
 function savePrintFig(f,name)
     set(f,'WindowStyle','normal','Units','inches');
-    f.Position(3:4) = [3.5 f.UserData];                      % printed size
-    set(findall(f,'-property','FontSize'),'FontSize',10);     % all text 10 pt
+    f.Position(3:4) = [3.5 f.UserData];                      
+    set(findall(f,'-property','FontSize'),'FontSize',10);     
     drawnow;
     exportgraphics(f,[name '.png'],'Resolution',300);
     exportgraphics(f,[name '.pdf'],'ContentType','vector');
 end
 function ax = addAxesIn(f,pos)
-    % Axes at a fixed position [left bottom width height] in inches. Fixed
-    % positions (no tiledlayout) mean nothing is re-laid-out at export time.
     ax = axes(f,'Units','inches','Position',pos);
     hold(ax,'on'); grid(ax,'on'); box(ax,'on');
 end
 function plotValidation(t,nl,lin,euler,q,name)
     f = newPrintFig(3.9);
-    L = 0.70; W = 3.5-L-0.15;                      % left margin and axes width (in)
+    L = 0.70; W = 3.5-L-0.15;                     
     ax1 = addAxesIn(f,[L 2.50 W 1.10]);
     plot(ax1,t,nl(:,1),'LineWidth',1.6);
     plot(ax1,t,lin(:,1),'--','LineWidth',1.6);
     plot(ax1,t,euler(:,1),':','LineWidth',1.6);
-    xlim(ax1,[0 2]); yl = ylim(ax1); ylim(ax1,[yl(1) yl(2)+0.1*diff(yl)]);  % headroom
+    xlim(ax1,[0 2]); yl = ylim(ax1); ylim(ax1,[yl(1) yl(2)+0.1*diff(yl)]);  
     ylabel(ax1,{'Forward speed','v_x (m/s)'});
     title(ax1,sprintf('%s: \\mu = %.2f, \\delta = %.1f^\\circ', q.label, q.mu, q.deltaDeg));
     ax2 = addAxesIn(f,[L 1.00 W 1.10]);
@@ -244,16 +232,16 @@ function plotValidation(t,nl,lin,euler,q,name)
     ylabel(ax2,{'Cross-track error','e_y (m)'}); xlabel(ax2,'Time (s)');
     lg = legend(ax2,{'Nonlinear RK4 reference','Linear ZOH','Nonlinear Euler'}, ...
         'Orientation','horizontal','NumColumns',2,'Box','on');
-    lg.ItemTokenSize = [20 18];                    % shorter line samples
+    lg.ItemTokenSize = [20 18];                    
     lg.Units = 'inches'; drawnow;
-    lp = lg.Position;                              % centre legend at the bottom
+    lp = lg.Position;                              
     lg.Position = [(3.5-lp(3))/2 0.06 lp(3) lp(4)];
     savePrintFig(f,name);
 end
 function plotOpenLoop(t,x,etaF,etaR,muSeries)
     f = newPrintFig(5.6);
-    L = 0.72; W = 3.5-L-0.15; H = 0.78;            % left margin, axes width/height (in)
-    B = [4.58 3.22 1.86 0.50];                     % axes bottoms, top to bottom (in)
+    L = 0.72; W = 3.5-L-0.15; H = 0.78;            
+    B = [4.58 3.22 1.86 0.50];                     
     ax1 = addAxesIn(f,[L B(1) W H]); plot(ax1,t,x(:,1),'LineWidth',1.6);
     ylabel(ax1,'v_x (m/s)'); title(ax1,'Longitudinal response'); xlim(ax1,[0 t(end)]);
     ax2 = addAxesIn(f,[L B(2) W H]); plot(ax2,t,x(:,5),'LineWidth',1.6);
@@ -261,13 +249,13 @@ function plotOpenLoop(t,x,etaF,etaR,muSeries)
     ax3 = addAxesIn(f,[L B(3) W H]);
     plot(ax3,t,etaF,'LineWidth',1.6); plot(ax3,t,etaR,'LineWidth',1.6);
     yline(ax3,1,'k--','HandleVisibility','off');
-    ylim(ax3,[0 1.6]); yticks(ax3,[0 0.5 1]);     % headroom for the legend
+    ylim(ax3,[0 1.6]); yticks(ax3,[0 0.5 1]);    
     ylabel(ax3,'Utilization \eta (-)'); title(ax3,'Tire-force utilization');
     lg = legend(ax3,{'Front','Rear'},'Location','north','Orientation','horizontal','Box','on');
     lg.ItemTokenSize = [20 18]; xlim(ax3,[0 t(end)]);
     ax4 = addAxesIn(f,[L B(4) W H]); plot(ax4,t,muSeries,'LineWidth',1.6);
     ylabel(ax4,'Friction \mu (-)'); xlabel(ax4,'Time (s)');
     title(ax4,'Spatial terrain condition'); xlim(ax4,[0 t(end)]);
-    ylim(ax4,[0.2 0.9]); yticks(ax4,[0.2 0.4 0.6 0.8]);  % keep 0.35 and 0.8 off the axis edges
+    ylim(ax4,[0.2 0.9]); yticks(ax4,[0.2 0.4 0.6 0.8]);  
     savePrintFig(f,'fig3_open_loop');
 end
